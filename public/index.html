@@ -110,6 +110,8 @@ input[type="text"] { width: 100%; min-width: 0; }
 .num { display: inline-grid; place-items: center; min-width: 24px; height: 24px; border-radius: 6px; font-size: 13px; font-weight: 800; color: #fff; font-variant-numeric: tabular-nums; flex: none; }
 .num.yellow { color: #1d1a00; }
 .num.mercb { background: var(--warn); color: var(--bg); padding: 0 6px; font-size: 11px; }
+.num.jokerb { background: var(--ink); color: var(--bg); padding: 0 6px; font-size: 11px; }
+.jokerline { display: flex; align-items: center; gap: 8px; font-size: 14px; }
 .cand { border: 1px solid var(--line); border-radius: 12px; padding: 10px; display: flex; flex-direction: column; gap: 8px; }
 .axes { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; font-size: 12px; text-align: center; font-variant-numeric: tabular-nums; }
 .axes div { background: var(--chip); border-radius: 6px; padding: 4px 2px; }
@@ -171,6 +173,7 @@ input[type="text"] { width: 100%; min-width: 0; }
   const avatar = (name) => h('div', { class: 'avatar', style: `background:${AV[(name || '?').charCodeAt(0) % AV.length]}` }, (name || '?').slice(-1));
   const numBadge = (color, n) => h('span', { class: 'num ' + color, style: `background:${TC[color].line}` }, n);
   const mercBadge = () => h('span', { class: 'num mercb' }, '용병');
+  const jokerBadge = () => h('span', { class: 'num jokerb' }, '깍두기');
   const fmtDate = (d) => { const [, m, dd] = d.split('-'); return `${Number(m)}월 ${Number(dd)}일`; };
   function select(id, label, options, value, onchange) {
     return h('select', { id, 'aria-label': label, onchange }, options.map(([v, t]) => h('option', { value: v, selected: v === value }, t)));
@@ -236,7 +239,10 @@ input[type="text"] { width: 100%; min-width: 0; }
         h('span', { class: 'cnt' }, `${c.counts[t.id]}회`)));
     const total = Object.values(c.counts).reduce((s, x) => s + x, 0);
     const out = [];
-    if (c.current) {
+    if (c.current && c.current.color === 'joker') {
+      out.push(h('section', { class: 'myteam', style: 'border-left-color:var(--ink)' }, jokerBadge(),
+        h('div', null, h('div', { class: 'sub' }, `${fmtDate(c.current.matchDate)} 수요일`), h('b', null, '깍두기 (양팀을 번갈아 뛰어요)'))));
+    } else if (c.current) {
       const t = TC[c.current.color];
       out.push(h('section', { class: 'myteam', style: `border-left-color:${t.line}` },
         numBadge(c.current.color, c.current.number),
@@ -299,7 +305,10 @@ input[type="text"] { width: 100%; min-width: 0; }
           h('label', { class: 'chk' }, h('input', { type: 'checkbox', id: ids('reg'), checked: m.regular }), '레귤러'),
           h('label', { class: 'chk' }, h('input', { type: 'checkbox', id: ids('adm'), checked: m.isAdmin }), '관리자'),
           h('label', { class: 'chk' }, h('input', { type: 'checkbox', id: ids('act'), checked: m.active }), '활동 중')),
-        h('div', { class: 'row' }, h('button', { class: 'small', onclick: () => reissue(m) }, '링크 새로 발급')),
+        h('div', { class: 'row' },
+          h('span', { class: 'sub' }, m.hasPin ? '번호 등록됨' : '번호 미등록'),
+          m.hasPin ? h('button', { class: 'small', onclick: () => resetPin(m) }, '번호 초기화') : null,
+          h('button', { class: 'small', onclick: () => reissue(m) }, '링크 새로 발급')),
         linkShown ? h('div', null,
           h('p', { class: 'sub' }, `${m.name}님의 새 링크예요. 예전 링크는 이제 열리지 않아요.`),
           h('p', { class: 'linkbox' }, shownLink.link),
@@ -335,6 +344,10 @@ input[type="text"] { width: 100%; min-width: 0; }
       keepScroll(render);
     } catch (e) { fail(e); }
   }
+  async function resetPin(m) {
+    try { await api('POST', `/api/members/${m.id}/reset-pin`, {}); say(`${m.name}님 번호를 지웠어요. 다음에 들어올 때 새로 넣는 번호가 등록돼요.`); keepScroll(render); }
+    catch (e) { fail(e); }
+  }
   async function reissue(m) {
     try {
       const r = await api('POST', `/api/members/${m.id}/reissue`, {});
@@ -345,13 +358,16 @@ input[type="text"] { width: 100%; min-width: 0; }
   }
 
   // ---------- 평가하기 ----------
-  function teamsGrid(teams, numbered) {
-    return h('div', { class: 'teams' + (teams.length === 3 ? ' t3' : '') }, teams.map((t) => {
+  function teamsGrid(teams, numbered, joker) {
+    const grid = h('div', { class: 'teams' + (teams.length === 3 ? ' t3' : '') }, teams.map((t) => {
       const c = TC[t.color];
       return h('div', { class: 'team', style: `border-top-color:${c.line}` },
         h('h3', { style: `color:${c.text}` }, `${c.name}팀 ${t.players.length}명`),
         h('ul', null, t.players.map((p) => h('li', null, p.guest ? mercBadge() : (numbered ? numBadge(t.color, p.number) : null), h('span', { class: 'nm' }, p.name)))));
     }));
+    if (!joker) return grid;
+    return h('div', { style: 'display:flex;flex-direction:column;gap:6px' }, grid,
+      h('div', { class: 'jokerline' }, jokerBadge(), h('span', null, joker.name), h('span', { class: 'sub' }, '양팀을 번갈아 뛰어요')));
   }
 
   async function evalView() {
@@ -360,7 +376,7 @@ input[type="text"] { width: 100%; min-width: 0; }
     const r = rating;
     if (!r.matchup) return [h('section', { class: 'box' }, h('h2', null, '평가하기'), h('p', { class: 'notice' }, '아직 등록된 매치업이 없어요.'))];
     const m = r.matchup;
-    const head = h('section', { class: 'box' }, h('h2', null, `${fmtDate(m.date)} 경기 평가`), teamsGrid(m.teams, true));
+    const head = h('section', { class: 'box' }, h('h2', null, `${fmtDate(m.date)} 경기 평가`), teamsGrid(m.teams, true, m.joker));
     const note = (t) => [head, h('p', { class: 'notice' }, t)];
     if (r.state === 'cancelled') return note('취소된 경기예요. 이번 주는 평가가 없어요.');
     if (!r.registered) return note('이번 매치업에 등록되지 않아서 평가할 수 없어요.');
@@ -412,13 +428,16 @@ input[type="text"] { width: 100%; min-width: 0; }
     const r = rating;
     if (r.matchup && (r.state === 'before' || r.state === 'open')) return confirmedPanel(r);
     const { members } = await api('GET', '/api/members');
-    if (!draft) draft = { attend: new Set(members.filter((p) => p.regular).map((p) => p.id)), guests: [], k: 2, colors: COLOR_SETS[2].slice(), cands: null, date: nextWednesday(), time: '20:00' };
+    if (!draft) draft = { attend: new Set(members.filter((p) => p.regular).map((p) => p.id)), guests: [], k: 2, colors: COLOR_SETS[2].slice(), cands: null, date: nextWednesday(), time: '20:00', joker: null, oddChoice: null };
     const d = draft;
-    const n = d.attend.size + d.guests.length;
-    const minN = d.k * 2;
+    if (d.joker != null && !d.attend.has(d.joker)) d.joker = null;
+    const n = d.attend.size + d.guests.length; // 출석 전체
+    const inTeams = n - (d.joker != null ? 1 : 0); // 팀에 들어갈 인원
+    const minN = d.k * 5;
+    const uneven = inTeams % d.k !== 0;
     const reset = () => { d.cands = null; keepScroll(render); };
     const guestIn = h('input', { type: 'text', id: 'guest-name', placeholder: '이름 (몰라도 돼요)', autocomplete: 'off' });
-    const sizes = Array.from({ length: d.k }, (_, i) => Math.floor(n / d.k) + (i >= d.k - (n % d.k) ? 1 : 0));
+    const per = Math.floor(inTeams / d.k);
     const out = [];
     if (r.matchup && r.state === 'closed') out.push(h('p', { class: 'sub' }, `지난 매치업(${fmtDate(r.matchup.date)}) 평가는 마감됐어요.`));
     out.push(h('section', { class: 'box' },
@@ -426,7 +445,7 @@ input[type="text"] { width: 100%; min-width: 0; }
       h('div', { class: 'row' },
         h('input', { type: 'date', id: 'match-date', value: d.date, 'aria-label': '경기 날짜', onchange: (e) => { d.date = e.target.value; } }),
         h('input', { type: 'time', id: 'match-time', value: d.time, 'aria-label': '시작 시각', onchange: (e) => { d.time = e.target.value; } })),
-      h('p', { class: 'sub' }, '6대6 기준 12명, 3팀이면 18명(뛰는 5명 + 교체 1명씩)이 딱 맞아요.'),
+      h('p', { class: 'sub' }, '기본은 5대5예요. 인원에 여유가 있으면 팀마다 6번째 교체 요원이 들어가요(6대6). 3팀이면 15명이나 18명이 맞아요.'),
       members.map((p) => h('div', { class: 'att' },
         h('input', { type: 'checkbox', id: 'a-' + p.id, checked: d.attend.has(p.id), onchange: (e) => { if (e.target.checked) d.attend.add(p.id); else d.attend.delete(p.id); reset(); } }),
         h('label', { for: 'a-' + p.id }, p.name, p.regular ? h('span', { class: 'pill reg' }, '레귤러') : null))),
@@ -444,22 +463,32 @@ input[type="text"] { width: 100%; min-width: 0; }
     out.push(h('section', { class: 'box' }, h('h2', null, '팀 추천'),
       h('div', { class: 'row' }, kBtn(2), kBtn(3)),
       d.k === 2 ? h('div', { class: 'row' }, h('span', { class: 'sub' }, '팀 색'), colorSel(0), h('span', { class: 'sub' }, '대'), colorSel(1)) : h('p', { class: 'sub' }, '팀 색: 블루 · 옐로 · 그린'),
-      n < minN ? h('p', { class: 'notice' }, `${minN}명 이상 체크해 주세요.`) : null,
+      inTeams < minN ? h('p', { class: 'notice' }, `${d.k}팀이면 ${minN}명 이상 필요해요. 지금 팀에 들어갈 인원은 ${inTeams}명이에요.`) : null,
       n > 20 ? h('p', { class: 'notice' }, '20명까지만 계산할 수 있어요.') : null,
-      n >= minN && n <= 20 ? h('p', { class: 'sub' }, `${sizes.join('대')}로 나눠요.`) : null,
-      h('button', { class: 'primary', disabled: n < minN || n > 20, onclick: async (e) => {
+      uneven && inTeams >= minN ? h('div', { class: 'notice', style: 'display:flex;flex-direction:column;gap:8px' },
+        h('b', { style: 'color:var(--ink)' }, `팀에 들어갈 인원이 ${inTeams}명이라 ${d.k}팀으로 똑같이 나눌 수 없어요. 어떻게 할까요?`),
+        h('div', { class: 'row' },
+          h('button', { onclick: () => { d.guests.push(`용병 ${d.guests.length + 1}`); reset(); } }, '용병 1명 추가'),
+          d.joker == null ? h('button', { onclick: () => { d.oddChoice = 'joker'; keepScroll(render); } }, '깍두기 정하기') : null),
+        d.oddChoice === 'joker' && d.joker == null ? select('joker-pick', '깍두기로 뛸 팀원', [['', '깍두기로 뛸 팀원 고르기'], ...members.filter((p) => d.attend.has(p.id)).map((p) => [String(p.id), p.name])], '', (e) => {
+          d.joker = e.target.value ? Number(e.target.value) : null; d.oddChoice = null; reset();
+        }) : null) : null,
+      d.joker != null ? h('div', { class: 'jokerline' }, jokerBadge(), h('span', null, (members.find((p) => p.id === d.joker) || {}).name), h('span', { class: 'sub' }, '양팀을 번갈아 뛰어요'),
+        h('button', { class: 'small', onclick: () => { d.joker = null; reset(); } }, '취소')) : null,
+      !uneven && inTeams >= minN && n <= 20 ? h('p', { class: 'sub' }, `${Array(d.k).fill(per).join('대')}로 나눠요${per > 5 ? ` (팀마다 교체 ${per - 5}명)` : ''}.`) : null,
+      h('button', { class: 'primary', disabled: inTeams < minN || n > 20 || uneven, onclick: async (e) => {
         e.target.disabled = true; e.target.textContent = '계산 중…';
-        try { d.cands = (await api('POST', '/api/recommend', { memberIds: [...d.attend], guests: d.guests, teamCount: d.k })).candidates; flash = null; }
+        try { d.cands = (await api('POST', '/api/recommend', { memberIds: [...d.attend], guests: d.guests, teamCount: d.k, jokerId: d.joker })).candidates; flash = null; }
         catch (err) { say(err.error, true); }
         keepScroll(render);
       } }, d.cands ? '다시 추천' : '팀 추천'),
       d.cands ? d.cands.map((c, i) => h('div', { class: 'cand' },
         h('div', { class: 'row between' }, h('b', null, `후보 ${i + 1}`), h('span', { class: 'pill' }, `스타일 균형 ${c.balancePct}%`)),
-        teamsGrid(c.teams.map((t, ti) => ({ color: d.colors[ti], players: t.players })), false),
+        teamsGrid(c.teams.map((t, ti) => ({ color: d.colors[ti], players: t.players })), false, d.joker != null ? { name: (members.find((p) => p.id === d.joker) || {}).name } : null),
         h('div', { class: 'axes' }, AXES.map(([a, label]) => h('div', null, h('b', null, label), c.sums.map((s) => s[a].toFixed(1)).join(':')))),
         h('button', { onclick: async () => {
           try {
-            await api('POST', '/api/matchups', { date: d.date, startTime: d.time, teams: c.teams.map((t, ti) => ({ color: d.colors[ti], players: t.players.map((p) => (p.guest ? { id: null, guest: p.name } : { id: p.id })) })) });
+            await api('POST', '/api/matchups', { date: d.date, startTime: d.time, joker: d.joker != null ? { id: d.joker } : null, teams: c.teams.map((t, ti) => ({ color: d.colors[ti], players: t.players.map((p) => (p.guest ? { id: null, guest: p.name } : { id: p.id })) })) });
             draft = null; say(`${fmtDate(document.getElementById('match-date').value || nextWednesday())} 경기 팀을 확정했어요. 팀원 번호는 1번부터 붙였어요.`);
             render(); window.scrollTo(0, 0);
           } catch (e) { fail(e); }
@@ -491,7 +520,7 @@ input[type="text"] { width: 100%; min-width: 0; }
     return [
       h('section', { class: 'box' },
         h('div', { class: 'row between' }, h('h2', null, `${fmtDate(m.date)} 확정된 팀`), h('span', { class: 'sub' }, `${m.startTime} 시작`)),
-        teamsGrid(m.teams, true),
+        teamsGrid(m.teams, true, m.joker),
         h('p', { class: 'sub' }, r.state === 'open' ? '지금 평가가 열려 있어요.' : '경기가 끝나는 밤에 평가가 열려요.'),
         h('p', { class: 'grp' }, '번호 바꾸기 (같은 팀에 그 번호가 있으면 서로 맞바꿔요)'),
         sides),
@@ -535,11 +564,36 @@ input[type="text"] { width: 100%; min-width: 0; }
     }
   }
 
-  function gate(text) {
+  async function gate(text) {
     document.getElementById('tabs').replaceChildren();
     document.getElementById('who').textContent = '';
-    view.replaceChildren(h('section', { class: 'box' }, h('h2', null, '개인 링크로 들어와 주세요'),
-      h('p', { class: 'sub' }, text || '이 앱은 팀원마다 받은 개인 링크로 들어와요. 링크는 관리자에게 받을 수 있어요. 한 번 들어오면 이 기기에서는 다음부터 바로 열려요.')));
+    let members = [];
+    try { members = (await api('GET', '/api/roster')).members; } catch (e) { text = e.error; }
+    let picked = null;
+    const msg = h('p', { class: 'sub', role: 'status' }, text || '');
+    const pin = h('input', { type: 'text', id: 'pin', inputmode: 'numeric', maxlength: '4', autocomplete: 'off', placeholder: '0000', 'aria-label': '전화번호 뒷자리 4자리', style: 'font-size:22px;letter-spacing:6px;text-align:center;max-width:160px' });
+    const go = h('button', { class: 'primary', disabled: true, onclick: async () => {
+      go.disabled = true;
+      try {
+        const r = await api('POST', '/api/pin-login', { id: picked.id, pin: pin.value.trim() });
+        me = r.me;
+        if (r.firstTime) say(`${me.name}님, 환영해요. 방금 넣은 번호가 다음부터 들어올 번호예요.`);
+        boot2();
+      } catch (e) { msg.textContent = e.error; go.disabled = false; }
+    } }, '들어가기');
+    const refresh = () => { go.disabled = !(picked && /^\d{4}$/.test(pin.value.trim())); };
+    pin.addEventListener('input', refresh);
+    pin.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !go.disabled) go.click(); });
+    const chips = h('div', { class: 'chips' }, members.map((m) => h('button', { class: 'chip', 'aria-pressed': 'false', onclick: (e) => {
+      picked = m;
+      for (const b of chips.children) b.setAttribute('aria-pressed', String(b === e.currentTarget));
+      pinBox.hidden = false; pin.focus(); refresh();
+    } }, m.name)));
+    const pinBox = h('div', { class: 'stack', hidden: true, style: 'display:flex;flex-direction:column;gap:8px' },
+      h('label', { class: 'grp', for: 'pin' }, '전화번호 뒷자리 4자리'),
+      h('div', { class: 'row' }, pin, go),
+      h('p', { class: 'sub' }, '처음 들어올 때 넣은 번호가 내 번호가 돼요. 번호를 잊었으면 관리자에게 초기화를 부탁해 주세요.'));
+    view.replaceChildren(h('section', { class: 'box' }, h('h2', null, '내 이름을 골라 주세요'), chips, pinBox, msg));
   }
 
   (async function boot() {
@@ -553,10 +607,13 @@ input[type="text"] { width: 100%; min-width: 0; }
     }
     try { me = (await api('GET', '/api/me')).me; }
     catch (e) { return e.status === 401 ? gate() : view.replaceChildren(h('p', { class: 'flash bad' }, e.error)); }
+    boot2();
+  })();
+  async function boot2() {
     try { rating = await api('GET', '/api/rating'); } catch (e) { rating = null; }
     if (rating && rating.matchup && rating.state === 'open' && rating.registered && !Object.keys(rating.mine).length) tab = 'eval';
     render();
-  })();
+  }
 })();
 </script>
 </body>

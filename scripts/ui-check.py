@@ -46,8 +46,13 @@ with sync_playwright() as pw:
         shot(pa, "3-team")
         # 매치업
         pa.get_by_role("tab", name="매치업").click(); pa.wait_for_selector("#guest-name")
-        pa.get_by_role("button", name="용병 추가").click()
+        # 레귤러 12명 중 1명 빼서 11명 → 깍두기 정하기
+        pa.locator(".att input[type=checkbox]").nth(11).uncheck(); pa.wait_for_timeout(400)
+        notes.append("uneven recommend disabled: " + str(pa.get_by_role("button", name="팀 추천", exact=True).is_disabled()))
+        pa.get_by_role("button", name="깍두기 정하기").click(); pa.wait_for_selector("#joker-pick")
+        pa.select_option("#joker-pick", index=11); pa.wait_for_timeout(500)
         pa.get_by_role("button", name="팀 추천", exact=True).click(); pa.wait_for_selector(".cand")
+        notes.append("cand sizes: " + ",".join(pa.locator(".cand").first.locator(".team h3").all_inner_texts()))
         shot(pa, "4-cands")
         pa.get_by_role("button", name="이 조합으로 확정").first.click(); pa.wait_for_selector(".numrow")
         shot(pa, "5-confirmed")
@@ -85,10 +90,18 @@ with sync_playwright() as pw:
         C = ctx(); pc = C.new_page(); watch(pc, "C")
         pc.goto(links[target]); pc.wait_for_selector(".evalp"); pc.get_by_role("tab", name="내 카드").click(); pc.wait_for_selector(".pcard"); shot(pc, "9-banner")
         notes.append("banner: " + (pc.locator(".myteam").inner_text().replace("\n", " ") if pc.locator(".myteam").count() else "none"))
-        # 링크 없이 접속
+        # 링크 없이 접속 → 이름 + 4자리
         D = ctx(); pd = D.new_page(); watch(pd, "D")
-        pd.goto(BASE + "/"); pd.wait_for_selector("text=개인 링크로 들어와 주세요")
-        notes.append("no-link gate ok")
+        pd.goto(BASE + "/"); pd.wait_for_selector("text=내 이름을 골라 주세요")
+        shot(pd, "10-gate")
+        pd.get_by_role("button", name="선수10", exact=True).click(); pd.fill("#pin", "4821")
+        pd.get_by_role("button", name="들어가기").click(); pd.wait_for_selector(".flash, .pcard, .evalp")
+        notes.append("pin first login: " + pd.locator(".flash").first.inner_text() if pd.locator(".flash").count() else "pin first login: no flash")
+        E = ctx(); pe = E.new_page(); watch(pe, "E")
+        pe.goto(BASE + "/"); pe.wait_for_selector("text=내 이름을 골라 주세요")
+        pe.get_by_role("button", name="선수10", exact=True).click(); pe.fill("#pin", "0000")
+        pe.get_by_role("button", name="들어가기").click(); pe.wait_for_timeout(800)
+        notes.append("wrong pin msg: " + pe.locator("[role=status]").last.inner_text())
     except Exception:
         notes.append("FAILED " + traceback.format_exc()[-1200:])
     b.close()

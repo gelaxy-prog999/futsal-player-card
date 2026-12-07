@@ -22,10 +22,10 @@ async function world() {
 async function makeMatch(w, date = '2026-12-09') {
   const names = Object.keys(w.tok);
   const a = names.slice(0, 6).map((n) => ({ id: w.ids[n] }));
-  const b = [...names.slice(6, 12).map((n) => ({ id: w.ids[n] })), { id: null, guest: '용병 1' }];
+  const b = [...names.slice(6, 11).map((n) => ({ id: w.ids[n] })), { id: null, guest: '용병 1' }];
   const r = await w.call('POST', '/api/matchups', { date, teams: [{ color: 'blue', players: a }, { color: 'yellow', players: b }] }, w.tok['관리자A']);
   assert.equal(r.status, 200, JSON.stringify(r.body));
-  return { id: r.body.matchup.id, inA: names.slice(0, 6), inB: names.slice(6, 12), out: names.slice(12) };
+  return { id: r.body.matchup.id, inA: names.slice(0, 6), inB: names.slice(6, 11), out: names.slice(11) };
 }
 
 test('setup: 처음 한 번만, 링크 20개·관리자 4명', async () => {
@@ -93,7 +93,7 @@ test('평가 수정·삭제와 GET /api/rating', async () => {
   const g = await w.call('GET', '/api/rating', null, w.tok[me], OPEN);
   assert.equal(g.body.state, 'open');
   assert.deepEqual(g.body.mine, { [w.ids[t2]]: ['def', 'pass'] });
-  assert.equal(g.body.targets.length, 11);
+  assert.equal(g.body.targets.length, 10);
   assert.ok(!g.body.targets.some((t) => t.id === w.ids[me]));
   const guestRow = g.body.matchup.teams[1].players.find((p) => p.guest);
   assert.equal(guestRow.id, null);
@@ -130,14 +130,14 @@ test('경기 수: 열리기 전과 취소된 경기는 세지 않음', async () 
   assert.equal((await w.call('GET', `/api/members/${who}/card`, null, w.tok['관리자A'], OPEN)).body.games, 0);
 });
 
-test('recommend: 12명 + 용병 1명은 6·7', async () => {
+test('recommend: 11명 + 용병 1명은 6·6', async () => {
   const w = await world();
-  const memberIds = Object.values(w.ids).slice(0, 12);
+  const memberIds = Object.values(w.ids).slice(0, 11);
   const r = await w.call('POST', '/api/recommend', { memberIds, guests: ['용병 1'], teamCount: 2 }, w.tok['관리자A']);
   assert.equal(r.status, 200);
   assert.equal(r.body.candidates.length, 3);
   const c = r.body.candidates[0];
-  assert.deepEqual(c.teams.map((t) => t.players.length).sort(), [6, 7]);
+  assert.deepEqual(c.teams.map((t) => t.players.length), [6, 6]);
   const g = c.teams.flatMap((t) => t.players).find((p) => p.guest);
   assert.equal(g.id, null);
   assert.equal(g.name, '용병 1');
