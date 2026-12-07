@@ -77,7 +77,7 @@ test('깍두기: 매치업에 저장되고, 평가하고 평가받으며, 번호
   // 다른 팀원이 깍두기를 평가
   const other = await w.call('GET', '/api/rating', null, w.tok[w.names[0]], OPEN);
   assert.ok(other.body.targets.some((t) => t.id === joker));
-  const put = await w.call('PUT', '/api/rating', { matchupId: r.body.matchup.id, ratings: { [joker]: ['mood'] } }, w.tok[w.names[0]], OPEN);
+  const put = await w.call('PUT', '/api/rating', { matchupId: r.body.matchup.id, ratings: { [joker]: ['fwd'] } }, w.tok[w.names[0]], OPEN);
   assert.equal(put.status, 200);
   // 카드 배너
   const card = await w.call('GET', `/api/members/${joker}/card`, null, jokerTok, OPEN);

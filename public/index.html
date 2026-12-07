@@ -93,6 +93,16 @@ input[type="text"] { width: 100%; min-width: 0; }
 .praise li.zero .cnt { background: transparent; }
 .bar { height: 4px; background: rgba(255,255,255,.08); border-radius: 4px; margin-top: 4px; }
 .bar i { display: block; height: 100%; background: #3cc493; border-radius: 4px; }
+.spec { padding: 8px 0; border-bottom: 1px solid rgba(255,255,255,.08); }
+.spec .ends { display: flex; justify-content: space-between; font-size: 14px; font-weight: 700; }
+.spec .ends span:last-child { text-align: right; }
+.spec .ends small { color: var(--card-muted); font-weight: 500; margin: 0 4px; }
+.spec .track { display: flex; height: 8px; border-radius: 4px; overflow: hidden; background: rgba(255,255,255,.08); margin-top: 6px; }
+.spec .track .l { background: #3cc493; }
+.spec .track .r { background: #6ea8ff; margin-left: auto; }
+.pairrow { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.pairrow .chip { border-radius: 10px; display: flex; flex-direction: column; align-items: flex-start; text-align: left; padding: 6px 10px; white-space: normal; }
+.pairrow .chip small { font-size: 12px; font-weight: 400; opacity: .8; }
 .pill { display: inline-block; font-size: 12px; padding: 1px 8px; border-radius: 999px; background: var(--chip); color: var(--muted); font-weight: 600; margin-left: 6px; vertical-align: 2px; }
 .pill.reg { background: var(--accent); color: var(--accent-ink); }
 .pcard .pill { background: rgba(255,255,255,.12); color: var(--card-ink); }
@@ -144,20 +154,23 @@ input[type="text"] { width: 100%; min-width: 0; }
 (function () {
   // ---------- 상수 (lib/traits.js와 같게 유지) ----------
   const TRAITS = [
-    { id: 'mood', text: '분위기를 좋게 만들어요', label: '분위기 메이커', grp: 'vibe' },
-    { id: 'team', text: '이타적인 플레이를 해요', label: '이타적인', grp: 'vibe' },
-    { id: 'manner', text: '매너가 좋아요', label: '매너 좋은', grp: 'vibe' },
-    { id: 'hustle', text: '열심히 뛰어요', label: '성실한', grp: 'vibe' },
-    { id: 'cheer', text: '칭찬을 많이 해요', label: '응원단장', grp: 'vibe' },
-    { id: 'again', text: '다음에도 같이 차고 싶어요', label: '같이 차고 싶은', grp: 'vibe' },
-    { id: 'def', text: '수비를 잘 해요', label: '수비의 벽', grp: 'play' },
-    { id: 'pass', text: '패스를 잘 해요', label: '패서', grp: 'play' },
-    { id: 'org', text: '경기 조율을 잘 해요', label: '조율자', grp: 'play' },
-    { id: 'att', text: '공격을 잘 해요', label: '공격수', grp: 'play' },
-    { id: 'goal', text: '골을 잘 넣어요', label: '골잡이', grp: 'play' },
-    { id: 'drib', text: '드리블을 잘 해요', label: '드리블러', grp: 'play' },
-    { id: 'stam', text: '체력이 좋아요', label: '엔진', grp: 'play' },
+    { id: 'fwd', text: '공격에 자주 올라가요', label: '공격형', grp: 'lean' },
+    { id: 'back', text: '뒤를 든든히 지켜요', label: '수비형', grp: 'lean' },
+    { id: 'dribbler', text: '직접 몰고 가요', label: '드리블러', grp: 'lean' },
+    { id: 'passer', text: '빠르게 연결해요', label: '패서', grp: 'lean' },
+    { id: 'shoot', text: '슈팅이 정확해요', grp: 'skill', phase: '공격' },
+    { id: 'beat', text: '1대1 돌파가 좋아요', grp: 'skill', phase: '공격' },
+    { id: 'passing', text: '패스가 정확해요', grp: 'skill', phase: '연결' },
+    { id: 'vision', text: '공간을 잘 봐요', grp: 'skill', phase: '연결' },
+    { id: 'steal', text: '볼을 잘 뺏어요', grp: 'skill', phase: '수비' },
+    { id: 'cover', text: '커버·위치 선정이 좋아요', grp: 'skill', phase: '수비' },
+    { id: 'pace', text: '빨라요', grp: 'skill', phase: '피지컬' },
+    { id: 'engine', text: '지치지 않아요', grp: 'skill', phase: '피지컬' },
   ];
+  const BY = Object.fromEntries(TRAITS.map((t) => [t.id, t]));
+  const PAIRS = [{ name: '위치', left: 'fwd', right: 'back' }, { name: '볼 처리', left: 'dribbler', right: 'passer' }];
+  const PHASES = ['공격', '연결', '수비', '피지컬'];
+  const MAX_SKILLS = 2;
   const AXES = [['att', '공격'], ['def', '수비'], ['drib', '드리블'], ['pass', '패스'], ['stam', '체력']];
   const TC = {
     blue: { name: '블루', line: '#1f6fe0', text: 'var(--c-blue)' },
@@ -167,7 +180,6 @@ input[type="text"] { width: 100%; min-width: 0; }
   const COLOR_SETS = { 2: ['blue', 'yellow'], 3: ['blue', 'yellow', 'green'] };
   const POSITIONS = ['공격', '수비', '측면', '중앙', '어디든'];
   const FEET = ['오른발', '왼발', '양발'];
-  const MAX_PICK = 3;
 
   // ---------- 그리기 도우미 (서버 문자열은 모두 글자로만 넣는다) ----------
   function h(tag, attrs, ...kids) {
@@ -244,11 +256,19 @@ input[type="text"] { width: 100%; min-width: 0; }
   async function cardView(id) {
     const c = await api('GET', `/api/members/${id}/card`);
     const m = c.member;
-    const max = Math.max(1, ...Object.values(c.counts));
-    const items = (grp) => TRAITS.filter((t) => t.grp === grp).sort((a, b) => c.counts[b.id] - c.counts[a.id]).map((t) =>
-      h('li', { class: c.counts[t.id] ? '' : 'zero' },
-        h('div', { style: 'flex:1;min-width:0' }, t.text, h('div', { class: 'bar' }, h('i', { style: `width:${Math.round(100 * c.counts[t.id] / max)}%` }))),
-        h('span', { class: 'cnt' }, `${c.counts[t.id]}회`)));
+    const n = (id) => c.counts[id] || 0;
+    const skills = TRAITS.filter((t) => t.grp === 'skill');
+    const max = Math.max(1, ...skills.map((t) => n(t.id)));
+    const skillItems = skills.slice().sort((a, b) => n(b.id) - n(a.id)).map((t) =>
+      h('li', { class: n(t.id) ? '' : 'zero' },
+        h('div', { style: 'flex:1;min-width:0' }, t.text, h('div', { class: 'bar' }, h('i', { style: `width:${Math.round(100 * n(t.id) / max)}%` }))),
+        h('span', { class: 'cnt' }, `${n(t.id)}회`)));
+    const spectrum = (p) => {
+      const L = n(p.left); const R = n(p.right); const sum = L + R;
+      return h('div', { class: 'spec', 'aria-label': `${p.name}: ${BY[p.left].label} ${L}, ${BY[p.right].label} ${R}` },
+        h('div', { class: 'ends' }, h('span', null, BY[p.left].label, h('small', null, L)), h('span', null, h('small', null, R), BY[p.right].label)),
+        h('div', { class: 'track' }, sum ? [h('i', { class: 'l', style: `width:${Math.round(100 * L / sum)}%` }), h('i', { class: 'r', style: `width:${Math.round(100 * R / sum)}%` })] : null));
+    };
     const total = Object.values(c.counts).reduce((s, x) => s + x, 0);
     const out = [];
     if (c.current && c.current.color === 'joker') {
@@ -268,9 +288,9 @@ input[type="text"] { width: 100%; min-width: 0; }
       h('div', { class: 'style-line' }, h('small', null, '동료들이 본 스타일'), c.styleLine),
       h('div', { class: 'stats' },
         h('div', null, h('b', null, c.games), h('span', null, '경기')),
-        h('div', null, h('b', null, total), h('span', null, '받은 칭찬')),
+        h('div', null, h('b', null, total), h('span', null, '받은 평가')),
         h('div', null, h('b', null, c.raters), h('span', null, '평가 받은 횟수'))),
-      h('div', { class: 'praise' }, h('h3', null, '성향'), h('ul', null, items('vibe')), h('h3', null, '플레이'), h('ul', null, items('play')))));
+      h('div', { class: 'praise' }, h('h3', null, '성향'), PAIRS.map(spectrum), h('h3', null, '장점'), h('ul', null, skillItems))));
     return out;
   }
 
@@ -339,7 +359,7 @@ input[type="text"] { width: 100%; min-width: 0; }
           } catch (e) { fail(e); }
         } }, '추가'))),
       h('section', { class: 'box' }, h('h2', null, `전체 ${members.length}명`),
-        h('p', { class: 'sub' }, '활동 중을 끄면 목록과 평가에서 빠지지만 받은 칭찬은 남아요.'),
+        h('p', { class: 'sub' }, '활동 중을 끄면 목록과 평가에서 빠지지만 받은 평가는 남아요.'),
         members.map(editRow)),
     ];
   }
@@ -394,24 +414,31 @@ input[type="text"] { width: 100%; min-width: 0; }
     if (!r.registered) return note('이번 매치업에 등록되지 않아서 평가할 수 없어요.');
     if (r.state === 'before') return note('경기가 끝나는 수요일 밤 10시에 평가가 열려요.');
     if (r.state === 'closed') return note('평가가 마감됐어요. 금요일 밤 12시까지 받았어요.');
-    head.append(h('p', { class: 'sub' }, '함께 뛴 동료에게 잘 어울리는 말을 1~3개씩 골라 주세요. 용병과 나 자신은 목록에 없어요. 누가 골랐는지는 아무에게도 보이지 않아요. 건너뛰어도 괜찮고, 금요일 밤 12시까지 고칠 수 있어요.'));
+    head.append(h('p', { class: 'sub' }, '함께 뛴 동료의 성향(위치·볼 처리에서 한쪽씩)과 장점(2개까지)을 골라 주세요. 용병과 나 자신은 목록에 없어요. 누가 골랐는지는 아무에게도 보이지 않아요. 건너뛰어도 괜찮고, 금요일 밤 12시까지 고칠 수 있어요.'));
     const sent = Object.keys(r.mine).length;
     if (!evalDraft && sent) {
-      return [head, h('p', { class: 'flash' }, `평가를 보냈어요. ${sent}명에게 칭찬을 남겼어요.`),
+      return [head, h('p', { class: 'flash' }, `평가를 보냈어요. ${sent}명을 평가했어요.`),
         h('button', { onclick: () => { evalDraft = Object.fromEntries(Object.entries(r.mine).map(([k, v]) => [k, new Set(v)])); render(); } }, '다시 고치기')];
     }
     if (!evalDraft) evalDraft = {};
     const blocks = r.targets.map((t) => {
       const sel = evalDraft[t.id] || new Set();
-      const chip = (tr) => h('button', {
-        class: 'chip', 'aria-pressed': String(sel.has(tr.id)), disabled: !sel.has(tr.id) && sel.size >= MAX_PICK,
-        onclick: () => { const s = evalDraft[t.id] || new Set(); if (s.has(tr.id)) s.delete(tr.id); else if (s.size < MAX_PICK) s.add(tr.id); evalDraft[t.id] = s; keepScroll(render); },
-      }, tr.label);
+      const set = (fn) => { const s2 = evalDraft[t.id] || new Set(); fn(s2); evalDraft[t.id] = s2; keepScroll(render); };
+      const skillN = [...sel].filter((x) => BY[x] && BY[x].grp === 'skill').length;
+      const leanChip = (p, id) => h('button', {
+        class: 'chip', 'aria-pressed': String(sel.has(id)),
+        onclick: () => set((s2) => { const other = id === p.left ? p.right : p.left; if (s2.has(id)) s2.delete(id); else { s2.add(id); s2.delete(other); } }),
+      }, h('b', null, BY[id].label), h('small', null, BY[id].text));
+      const skillChip = (tr) => h('button', {
+        class: 'chip', 'aria-pressed': String(sel.has(tr.id)), disabled: !sel.has(tr.id) && skillN >= MAX_SKILLS,
+        onclick: () => set((s2) => { if (s2.has(tr.id)) s2.delete(tr.id); else if (skillN < MAX_SKILLS) s2.add(tr.id); }),
+      }, tr.text);
       return h('div', { class: 'evalp' },
         h('div', { class: 'hd' }, h('div', { class: 'row', style: 'flex-wrap:nowrap;min-width:0' }, avatar(t.name), h('b', { style: 'overflow-wrap:anywhere' }, t.name)),
           h('span', { class: sel.size ? 'done' : 'sub' }, sel.size ? `${sel.size}개 고름` : '건너뜀')),
-        h('span', { class: 'grp' }, '성향'), h('div', { class: 'chips' }, TRAITS.filter((x) => x.grp === 'vibe').map(chip)),
-        h('span', { class: 'grp' }, '플레이'), h('div', { class: 'chips' }, TRAITS.filter((x) => x.grp === 'play').map(chip)));
+        PAIRS.map((p) => [h('span', { class: 'grp' }, `성향 · ${p.name}`), h('div', { class: 'pairrow' }, leanChip(p, p.left), leanChip(p, p.right))]),
+        h('span', { class: 'grp' }, `장점 (${skillN}/${MAX_SKILLS})`),
+        h('div', { class: 'chips' }, PHASES.flatMap((ph) => TRAITS.filter((x) => x.phase === ph).map(skillChip))));
     });
     const count = Object.values(evalDraft).filter((s) => s.size).length;
     return [head, h('section', { class: 'box' }, blocks,
@@ -420,10 +447,10 @@ input[type="text"] { width: 100%; min-width: 0; }
         for (const t of r.targets) ratings[t.id] = [...(evalDraft[t.id] || [])];
         try {
           await api('PUT', '/api/rating', { matchupId: m.id, ratings });
-          evalDraft = null; say(count ? `${count}명에게 칭찬을 보냈어요.` : '평가를 비웠어요.');
+          evalDraft = null; say(count ? `${count}명을 평가했어요.` : '평가를 비웠어요.');
           render(); window.scrollTo(0, 0);
         } catch (e) { fail(e); }
-      } }, count ? `${count}명에게 칭찬 보내기` : (sent ? '모두 비우고 저장' : '한 명 이상 골라 주세요')))];
+      } }, count ? `${count}명 평가 보내기` : (sent ? '모두 비우고 저장' : '한 명 이상 골라 주세요')))];
   }
 
   // ---------- 매치업 (관리자) ----------
@@ -525,7 +552,7 @@ input[type="text"] { width: 100%; min-width: 0; }
             render(); window.scrollTo(0, 0);
           } catch (e) { fail(e); }
         } }, '이 조합으로 확정'))) : null,
-      h('p', { class: 'sub' }, '팀 추천은 동료들이 준 플레이 칭찬(공격·수비·드리블·패스·체력)으로 스타일만 고르게 섞어요. 실력은 따지지 않으니 최종 결정은 관리자가 해 주세요.')));
+      h('p', { class: 'sub' }, '팀 추천은 동료들이 고른 성향과 장점(공격·수비·드리블·패스·체력)으로 스타일만 고르게 섞어요. 실력은 따지지 않으니 최종 결정은 관리자가 해 주세요.')));
     return out;
   }
 
@@ -639,7 +666,7 @@ input[type="text"] { width: 100%; min-width: 0; }
       h('section', { class: 'hero' },
         h('p', { class: 'hero-k' }, '수요일 밤 8시, 우리팀'),
         h('h2', null, '어서 오세요!'),
-        h('p', null, '동료들이 골라 준 칭찬으로 나의 플레이 스타일을 확인하고, 이번 주 매치업을 볼 수 있어요.')),
+        h('p', null, '동료들이 골라 준 성향과 장점으로 나의 플레이 스타일을 확인하고, 이번 주 매치업을 볼 수 있어요.')),
       h('section', { class: 'box' },
         h('h2', null, '어떻게 들어오세요?'),
         h('div', { class: 'roles' },

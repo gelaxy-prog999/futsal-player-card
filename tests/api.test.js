@@ -67,32 +67,33 @@ test('평가 기간과 대상 규칙', async () => {
   const me = m.inA[0];
   const target = m.inB[0];
   const put = (body, who = me, now = OPEN) => w.call('PUT', '/api/rating', { matchupId: m.id, ...body }, w.tok[who], now);
-  assert.equal((await put({ ratings: { [w.ids[target]]: ['mood'] } }, me, BEFORE)).status, 409);
-  assert.equal((await put({ ratings: { [w.ids[target]]: ['mood', 'def'] } })).status, 200);
-  assert.equal((await put({ ratings: { [w.ids[me]]: ['mood'] } })).status, 400);
-  assert.equal((await put({ ratings: { [w.ids[m.out[0]]]: ['mood'] } })).status, 400);
-  assert.equal((await put({ ratings: { [w.ids[target]]: ['mood', 'def', 'att', 'goal'] } })).status, 400);
-  assert.equal((await put({ ratings: { [w.ids[target]]: ['speed'] } })).status, 400);
-  assert.equal((await put({ ratings: { 99999: ['mood'] } })).status, 400);
-  assert.equal((await put({ ratings: { [w.ids[target]]: ['mood'] } }, m.out[0])).status, 403);
-  assert.equal((await put({ ratings: { [w.ids[target]]: ['mood'] } }, me, CLOSED)).status, 409);
+  assert.equal((await put({ ratings: { [w.ids[target]]: ['fwd'] } }, me, BEFORE)).status, 409);
+  assert.equal((await put({ ratings: { [w.ids[target]]: ['fwd', 'shoot'] } })).status, 200);
+  assert.equal((await put({ ratings: { [w.ids[me]]: ['fwd'] } })).status, 400);
+  assert.equal((await put({ ratings: { [w.ids[m.out[0]]]: ['fwd'] } })).status, 400);
+  assert.equal((await put({ ratings: { [w.ids[target]]: ['shoot', 'vision', 'pace'] } })).status, 400);
+  assert.equal((await put({ ratings: { [w.ids[target]]: ['mood'] } })).status, 400);
+  assert.equal((await put({ ratings: { [w.ids[target]]: ['fwd', 'back'] } })).status, 400);
+  assert.equal((await put({ ratings: { 99999: ['fwd'] } })).status, 400);
+  assert.equal((await put({ ratings: { [w.ids[target]]: ['fwd'] } }, m.out[0])).status, 403);
+  assert.equal((await put({ ratings: { [w.ids[target]]: ['fwd'] } }, me, CLOSED)).status, 409);
   // 비활성 팀원은 대상에서 빠진다
   await w.call('PATCH', `/api/members/${w.ids[m.inB[1]]}`, { active: false }, w.tok['관리자A']);
-  assert.equal((await put({ ratings: { [w.ids[m.inB[1]]]: ['mood'] } })).status, 400);
+  assert.equal((await put({ ratings: { [w.ids[m.inB[1]]]: ['fwd'] } })).status, 400);
   // 취소된 경기
   await w.call('POST', `/api/matchups/${m.id}/cancel`, {}, w.tok['관리자A']);
-  assert.equal((await put({ ratings: { [w.ids[target]]: ['mood'] } })).status, 409);
+  assert.equal((await put({ ratings: { [w.ids[target]]: ['fwd'] } })).status, 409);
 });
 
 test('평가 수정·삭제와 GET /api/rating', async () => {
   const w = await world();
   const m = await makeMatch(w);
   const me = m.inA[0]; const t1 = m.inB[0]; const t2 = m.inA[1];
-  await w.call('PUT', '/api/rating', { matchupId: m.id, ratings: { [w.ids[t1]]: ['mood'], [w.ids[t2]]: ['def'] } }, w.tok[me], OPEN);
-  await w.call('PUT', '/api/rating', { matchupId: m.id, ratings: { [w.ids[t1]]: [], [w.ids[t2]]: ['def', 'pass'] } }, w.tok[me], OPEN);
+  await w.call('PUT', '/api/rating', { matchupId: m.id, ratings: { [w.ids[t1]]: ['fwd'], [w.ids[t2]]: ['back'] } }, w.tok[me], OPEN);
+  await w.call('PUT', '/api/rating', { matchupId: m.id, ratings: { [w.ids[t1]]: [], [w.ids[t2]]: ['back', 'steal'] } }, w.tok[me], OPEN);
   const g = await w.call('GET', '/api/rating', null, w.tok[me], OPEN);
   assert.equal(g.body.state, 'open');
-  assert.deepEqual(g.body.mine, { [w.ids[t2]]: ['def', 'pass'] });
+  assert.deepEqual(g.body.mine, { [w.ids[t2]]: ['back', 'steal'] });
   assert.equal(g.body.targets.length, 10);
   assert.ok(!g.body.targets.some((t) => t.id === w.ids[me]));
   const guestRow = g.body.matchup.teams[1].players.find((p) => p.guest);
@@ -104,7 +105,7 @@ test('익명성: 카드와 평가 화면에 평가자 정보 없음', async () =
   const w = await world();
   const m = await makeMatch(w);
   const rater = m.inA[0]; const target = m.inB[0];
-  await w.call('PUT', '/api/rating', { matchupId: m.id, ratings: { [w.ids[target]]: ['mood', 'def'] } }, w.tok[rater], OPEN);
+  await w.call('PUT', '/api/rating', { matchupId: m.id, ratings: { [w.ids[target]]: ['fwd', 'shoot'] } }, w.tok[rater], OPEN);
   const viewer = w.tok[m.inA[2]];
   const card = await w.call('GET', `/api/members/${w.ids[target]}/card`, null, viewer, OPEN);
   const rating = await w.call('GET', '/api/rating', null, viewer, OPEN);
@@ -113,10 +114,10 @@ test('익명성: 카드와 평가 화면에 평가자 정보 없음', async () =
     assert.ok(!/rater_id|raterId|"rater"/.test(s), s);
   }
   assert.ok(!JSON.stringify(card.body).includes(rater));
-  assert.equal(card.body.counts.mood, 1);
+  assert.equal(card.body.counts.fwd, 1);
   assert.equal(card.body.raters, 1);
   assert.equal(card.body.games, 1);
-  assert.equal(card.body.styleLine, '분위기 메이커 · 수비의 벽');
+  assert.equal(card.body.styleLine, '공격형 · 장점: 슈팅이 정확해요');
   assert.deepEqual(card.body.current, { color: 'yellow', number: 1, matchDate: '2026-12-09' });
 });
 
@@ -158,7 +159,7 @@ test('matchups: 번호 자동, 중복 거부, 같은 날짜 중복, 삭제 확�
   assert.equal(swap.status, 200);
   const again = await w.call('POST', '/api/matchups', { date: '2026-12-09', teams: [{ color: 'blue', players: [{ id: w.ids[m.out[0]] }, { id: w.ids[m.out[1]] }] }, { color: 'green', players: [{ id: w.ids[m.out[2]] }, { id: w.ids[m.out[3]] }] }] }, w.tok['관리자A']);
   assert.equal(again.status, 409);
-  await w.call('PUT', '/api/rating', { matchupId: m.id, ratings: { [w.ids[m.inB[0]]]: ['mood'] } }, w.tok[m.inA[0]], OPEN);
+  await w.call('PUT', '/api/rating', { matchupId: m.id, ratings: { [w.ids[m.inB[0]]]: ['fwd'] } }, w.tok[m.inA[0]], OPEN);
   assert.equal((await w.call('DELETE', `/api/matchups/${m.id}`, {}, w.tok['관리자A'])).status, 409);
   assert.equal((await w.call('DELETE', `/api/matchups/${m.id}`, { confirm: true }, w.tok['관리자A'])).status, 200);
 });
@@ -179,7 +180,7 @@ test('members: HTML 이름은 그대로 저장, 목록에 스타일 포함', asy
   assert.ok(r.body.token);
   const list = await w.call('GET', '/api/members', null, w.tok['선수05']);
   const row = list.body.members.find((x) => x.name === '<b>x</b>');
-  assert.equal(row.styleLine, '아직 받은 칭찬이 없어요');
+  assert.equal(row.styleLine, '아직 받은 평가가 없어요');
   assert.equal(list.body.members.length, 21);
   assert.equal((await w.call('POST', '/api/members', { name: '  ' }, w.tok['관리자A'])).status, 400);
 });
