@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>처음 설정 · 우리팀 플레이어 카드</title>
+<style>
+:root { --bg: #f2f4f3; --surface: #fff; --ink: #17201c; --muted: #5d6a63; --line: #d9dfdb; --accent: #12805c; --accent-ink: #fff; --warn: #9a5b00; color-scheme: light; }
+@media (prefers-color-scheme: dark) { :root { --bg: #0f1412; --surface: #18201c; --ink: #e6ede9; --muted: #98a89f; --line: #2a3530; --accent: #3cc493; --accent-ink: #062218; --warn: #f0b85a; color-scheme: dark; } }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink); font-family: -apple-system, "Apple SD Gothic Neo", "Noto Sans KR", system-ui, sans-serif; line-height: 1.5; }
+main { max-width: 560px; margin: 0 auto; padding: 20px 16px 48px; display: flex; flex-direction: column; gap: 14px; }
+h1 { font-size: 22px; margin: 0; }
+p { margin: 0; }
+.sub { color: var(--muted); font-size: 14px; }
+button { font: inherit; min-height: 44px; padding: 8px 16px; border-radius: 10px; border: 1px solid var(--accent); background: var(--accent); color: var(--accent-ink); font-weight: 700; cursor: pointer; }
+button.ghost { background: var(--surface); color: var(--ink); border-color: var(--line); font-weight: 500; }
+button:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.box { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 14px; display: flex; flex-direction: column; gap: 10px; }
+.warn { color: var(--warn); font-weight: 600; }
+.row { padding: 8px 0; border-bottom: 1px solid var(--line); font-size: 14px; word-break: break-all; }
+.row b { display: block; font-size: 16px; }
+textarea { width: 100%; min-height: 160px; font: 13px ui-monospace, monospace; padding: 8px; border-radius: 8px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); }
+</style>
+</head>
+<body>
+<main>
+  <h1>우리팀 플레이어 카드 · 처음 설정</h1>
+  <p class="sub">팀원 명단을 등록하고 각자의 개인 링크를 만들어요. 처음 한 번만 할 수 있어요.</p>
+  <label class="sub" for="roster">명단 (한 줄에 한 명, 관리자는 이름 뒤에 * 표시)</label>
+  <textarea id="roster" placeholder="홍길동*&#10;김철수&#10;이영희"></textarea>
+  <label class="sub" for="key">설정 키 (배포할 때 정한 값)</label>
+  <input id="key" type="text" autocomplete="off" style="font:inherit;padding:10px;border-radius:10px;border:1px solid var(--line);background:var(--surface);color:var(--ink)">
+  <button id="go">명단 등록하고 링크 만들기</button>
+  <p id="msg" role="status"></p>
+  <section class="box" id="result" hidden>
+    <p class="warn">이 화면을 닫으면 링크를 다시 볼 수 없어요. 지금 복사해 두세요. 링크를 잃어버리면 관리자가 앱에서 새로 발급할 수 있어요.</p>
+    <button class="ghost" id="copy">전체 복사</button>
+    <textarea id="all" readonly aria-label="전체 링크"></textarea>
+    <div id="list"></div>
+  </section>
+</main>
+<script>
+(function () {
+  const msg = document.getElementById('msg');
+  const go = document.getElementById('go');
+  const all = document.getElementById('all');
+  function readRoster() {
+    return document.getElementById('roster').value.split('\n').map((l) => l.trim()).filter(Boolean)
+      .map((l) => ({ name: l.replace(/\*$/, '').trim(), isAdmin: /\*$/.test(l) }));
+  }
+  go.addEventListener('click', async () => {
+    go.disabled = true;
+    msg.textContent = '만드는 중이에요…';
+    try {
+      const r = await fetch('/api/setup', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ key: document.getElementById('key').value.trim(), roster: readRoster() }) });
+      const b = await r.json();
+      if (!r.ok) { msg.textContent = b.error || '설정하지 못했어요'; go.disabled = false; return; }
+      const lines = [];
+      const list = document.getElementById('list');
+      for (const l of b.links) {
+        const link = `${location.origin}/?t=${l.token}`;
+        lines.push(`${l.name}${l.isAdmin ? ' (관리자)' : ''}\n${link}`);
+        const row = document.createElement('div');
+        row.className = 'row';
+        const name = document.createElement('b');
+        name.textContent = l.name + (l.isAdmin ? ' (관리자)' : '');
+        row.append(name, document.createTextNode(link));
+        list.append(row);
+      }
+      all.value = lines.join('\n\n');
+      document.getElementById('result').hidden = false;
+      msg.textContent = `${b.links.length}명의 링크를 만들었어요.`;
+      go.hidden = true;
+    } catch (e) {
+      msg.textContent = '연결이 안 돼요. 잠시 뒤 다시 시도해 주세요';
+      go.disabled = false;
+    }
+  });
+  document.getElementById('copy').addEventListener('click', async () => {
+    try { await navigator.clipboard.writeText(all.value); msg.textContent = '복사했어요.'; }
+    catch (e) { all.focus(); all.select(); msg.textContent = '자동 복사가 안 돼요. 글상자를 길게 눌러 복사해 주세요.'; }
+  });
+})();
+</script>
+</body>
+</html>
