@@ -27,7 +27,7 @@ test('처음: 4자리 → 이름 고르기(미등록만) → 등록, 다음부�
   assert.equal(a.status, 200);
   assert.equal(a.body.needName, true);
   assert.equal(a.body.names.length, 20);
-  assert.deepEqual(Object.keys(a.body.names[0]).sort(), ['id', 'name']);
+  assert.deepEqual(Object.keys(a.body.names[0]).sort(), ['id', 'name', 'short']);
   const r = await w.call('POST', '/api/register4', { pin: '1234', role: 'player', id: w.id['선수01'] });
   assert.equal(r.status, 200);
   assert.ok(r.setToken);
@@ -118,4 +118,12 @@ test('개인 링크 로그인은 관리자면 매니저 권한 그대로', async
   const me = await w.call('GET', '/api/me', null, w.tok['관리자A']);
   assert.equal(me.body.me.role, 'manager');
   assert.equal(me.body.me.isAdmin, true);
+});
+
+test('이름 고르기 목록은 성을 뺀 이름', async () => {
+  const w = await world();
+  await w.call('POST', '/api/members', { name: '공담' }, w.tok['관리자A']);
+  const a = await w.call('POST', '/api/login4', { pin: '4321', role: 'player' });
+  const row = a.body.names.find((n) => n.name === '공담');
+  assert.equal(row.short, '담');
 });

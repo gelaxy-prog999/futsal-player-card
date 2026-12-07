@@ -195,3 +195,21 @@ test('setup: 명단이 없거나 이름이 겹치거나 관리자가 없으면 4
   const [{ n }] = await query('select count(*)::int as n from members');
   assert.equal(n, 0);
 });
+
+test('번호 초기화: 원하면 이번 주에 그 이름으로 보낸 평가도 지움', async () => {
+  const w = await world();
+  const m = await makeMatch(w);
+  const rater = m.inA[1];
+  await w.call('PUT', '/api/rating', { matchupId: m.id, ratings: { [w.ids[m.inB[0]]]: ['pivo'], [w.ids[m.inB[1]]]: ['fixo'] } }, w.tok[rater], OPEN);
+  await w.call('PUT', '/api/rating', { matchupId: m.id, ratings: { [w.ids[m.inB[0]]]: ['maker'] } }, w.tok[m.inA[2]], OPEN);
+  const count = async () => (await w.query('select count(*)::int as n from ratings where rater_id = $1', [w.ids[rater]]))[0].n;
+  const keep = await w.call('POST', `/api/members/${w.ids[rater]}/reset-pin`, {}, w.tok['관리자A'], OPEN);
+  assert.equal(keep.body.droppedRatings, 0);
+  assert.equal(await count(), 2);
+  const drop = await w.call('POST', `/api/members/${w.ids[rater]}/reset-pin`, { dropRatings: true }, w.tok['관리자A'], OPEN);
+  assert.equal(drop.status, 200);
+  assert.equal(drop.body.droppedRatings, 2);
+  assert.equal(await count(), 0);
+  const [{ n }] = await w.query('select count(*)::int as n from ratings');
+  assert.equal(n, 1);
+});

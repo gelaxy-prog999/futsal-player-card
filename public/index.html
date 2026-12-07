@@ -223,6 +223,7 @@ input[type="text"] { width: 100%; min-width: 0; }
   let shownLink = null; // { id, link }
   let confirmDelete = false;
   let confirmCancel = false;
+  let resetAsk = null; // 번호 초기화 확인 중인 팀원 id
   let rating = null; // GET /api/rating 결과
 
   const view = document.getElementById('view');
@@ -330,8 +331,14 @@ input[type="text"] { width: 100%; min-width: 0; }
           h('label', { class: 'chk' }, h('input', { type: 'checkbox', id: ids('act'), checked: m.active }), '활동 중')),
         h('div', { class: 'row' },
           h('span', { class: 'sub' }, m.hasPin ? '번호 등록됨' : '번호 미등록'),
-          m.hasPin ? h('button', { class: 'small', onclick: () => resetPin(m) }, '번호 초기화') : null,
+          m.hasPin && resetAsk !== m.id ? h('button', { class: 'small', onclick: () => { resetAsk = m.id; keepScroll(render); } }, '번호 초기화') : null,
           h('button', { class: 'small', onclick: () => reissue(m) }, '링크 새로 발급')),
+        resetAsk === m.id ? h('div', { class: 'flash', style: 'display:flex;flex-direction:column;gap:8px' },
+          h('span', null, `${m.name}님 번호를 지울까요? 다른 사람이 잘못 등록한 경우라면, 그동안 이 이름으로 보낸 이번 주 평가도 함께 지울 수 있어요.`),
+          h('div', { class: 'row' },
+            h('button', { class: 'small', onclick: () => resetPin(m, false) }, '번호만 지우기'),
+            h('button', { class: 'small', onclick: () => resetPin(m, true) }, '이번 주 평가도 지우기'),
+            h('button', { class: 'small', onclick: () => { resetAsk = null; keepScroll(render); } }, '그만두기'))) : null,
         linkShown ? h('div', null,
           h('p', { class: 'sub' }, `${m.name}님의 새 링크예요. 예전 링크는 이제 열리지 않아요.`),
           h('p', { class: 'linkbox' }, shownLink.link),
@@ -367,8 +374,13 @@ input[type="text"] { width: 100%; min-width: 0; }
       keepScroll(render);
     } catch (e) { fail(e); }
   }
-  async function resetPin(m) {
-    try { await api('POST', `/api/members/${m.id}/reset-pin`, {}); say(`${m.name}님 번호를 지웠어요. 다음에 들어올 때 새로 넣는 번호가 등록돼요.`); keepScroll(render); }
+  async function resetPin(m, dropRatings) {
+    try {
+      const r = await api('POST', `/api/members/${m.id}/reset-pin`, { dropRatings });
+      resetAsk = null;
+      say(`${m.name}님 번호${dropRatings ? `와 이번 주 평가 ${r.droppedRatings}건을` : '를'} 지웠어요. 다음에 들어올 때 새로 넣는 번호가 등록돼요.`);
+      keepScroll(render);
+    }
     catch (e) { fail(e); }
   }
   async function reissue(m) {
@@ -632,15 +644,23 @@ input[type="text"] { width: 100%; min-width: 0; }
       try {
         const r = await api('POST', '/api/login4', { pin: pin.value, role });
         if (!r.needName) return enter(r);
-        names.replaceChildren(
+        const pick = () => names.replaceChildren(
           h('b', null, '처음이시네요. 내 이름을 골라 주세요'),
+          h('p', { class: 'flash bad', style: 'margin:0' }, '전에 들어온 적 있다면 번호를 잘못 누른 거예요. 위에서 번호를 다시 확인해 주세요.'),
           r.names.length
-            ? h('div', { class: 'chips' }, r.names.map((n) => h('button', { class: 'chip', onclick: async () => {
-              try { enter(await api('POST', '/api/register4', { pin: pin.value, role, id: n.id })); }
-              catch (e) { msg.textContent = e.error; }
-            } }, n.name)))
+            ? h('div', { class: 'chips' }, r.names.map((n) => h('button', { class: 'chip', onclick: () => sure(n) }, n.short)))
             : h('p', { class: 'sub' }, role === 'manager' ? '등록할 수 있는 매니저 이름이 없어요. 번호를 다시 확인해 주세요.' : '등록할 수 있는 이름이 없어요. 번호를 다시 확인하거나 매니저에게 알려 주세요.'),
-          h('p', { class: 'sub' }, '내 이름이 없거나 번호를 잘못 넣었으면 매니저에게 알려 주세요.'));
+          h('p', { class: 'sub' }, '내 이름이 없으면 매니저에게 알려 주세요.'));
+        const sure = (n) => names.replaceChildren(
+          h('b', { style: 'font-size:18px' }, `${n.short}님 맞아요?`),
+          h('p', { class: 'sub', style: 'margin:0' }, `뒷자리 ${pin.value} → ${n.short}님으로 등록돼요. 한 번 정하면 매니저만 바꿀 수 있어요.`),
+          h('div', { class: 'row' },
+            h('button', { class: 'primary', onclick: async () => {
+              try { enter(await api('POST', '/api/register4', { pin: pin.value, role, id: n.id })); }
+              catch (e) { msg.textContent = e.error; pick(); }
+            } }, '네, 맞아요'),
+            h('button', { onclick: pick }, '다시 고를게요')));
+        pick();
         go.disabled = false;
       } catch (e) { msg.textContent = e.error; go.disabled = false; }
     }
