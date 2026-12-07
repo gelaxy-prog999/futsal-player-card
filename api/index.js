@@ -41,6 +41,7 @@ export default async function (req, res) {
   const path = apiPath(req.url);
   const result = await handle({
     setupKey: process.env.SETUP_KEY || null,
+    ip: String(req.headers['x-forwarded-for'] || '').split(',')[0].trim() || null,
     query: getQuery(),
     method: req.method,
     path,
@@ -48,7 +49,9 @@ export default async function (req, res) {
     token: readCookie(req.headers.cookie, 'fp'),
     now: new Date(),
   });
-  if (result.setToken) {
+  if (result.clearToken) {
+    res.setHeader('Set-Cookie', 'fp=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Lax');
+  } else if (result.setToken) {
     res.setHeader('Set-Cookie', `fp=${encodeURIComponent(result.setToken)}; Path=/; Max-Age=31536000; HttpOnly; Secure; SameSite=Lax`);
   }
   res.setHeader('Cache-Control', 'no-store');

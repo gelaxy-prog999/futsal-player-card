@@ -11,7 +11,7 @@ async function world() {
   const call = (method, path, body, token, now = MON) => handle({ query, method, path, body, token, now, rng: () => 0.3 });
   const setup = await call('POST', '/api/setup', { roster: ROSTER });
   const tok = Object.fromEntries(setup.body.links.map((l) => [l.name, l.token]));
-  const roster = (await call('GET', '/api/roster')).body.members;
+  const roster = (await call('GET', '/api/admin/members', null, tok['관리자A'])).body.members;
   const id = Object.fromEntries(roster.map((m) => [m.name, m.id]));
   const names = ROSTER.map((r) => r.name);
   return { query, call, tok, id, names, admin: tok['관리자A'] };

@@ -50,6 +50,17 @@ input[type="text"] { width: 100%; min-width: 0; }
 .tabs { display: grid; grid-template-columns: repeat(var(--n, 3), 1fr); gap: 6px; position: sticky; top: 0; z-index: 2; background: var(--bg); padding: 6px 0; }
 .tabs button { min-height: 44px; padding: 6px 4px; font-size: 15px; }
 .tabs button[aria-selected="true"] { background: var(--ink); color: var(--bg); border-color: var(--ink); font-weight: 700; }
+.hero { border-radius: 16px; padding: 22px 18px; background: var(--card-bg); color: var(--card-ink); display: flex; flex-direction: column; gap: 6px; }
+.hero h2 { font-size: 26px; }
+.hero p { color: var(--card-muted); }
+.hero-k { font-size: 13px; font-weight: 700; color: #3cc493 !important; }
+.roles { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.rolebtn { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; text-align: left; white-space: normal; padding: 14px; min-height: 96px; }
+.rolebtn b { font-size: 18px; }
+.rolebtn span { font-size: 13px; color: var(--muted); }
+.rolebtn[aria-pressed="true"] { border: 2px solid var(--accent); background: var(--chip); }
+.pin { font-size: 24px; letter-spacing: 8px; text-align: center; max-width: 170px; }
+#who { display: flex; align-items: center; gap: 4px; }
 .badge { display: inline-grid; place-items: center; min-width: 20px; height: 20px; border-radius: 999px; background: var(--bad); color: #fff; font-size: 12px; font-weight: 700; margin-left: 4px; padding: 0 5px; }
 </style>
 </head>
@@ -212,13 +223,12 @@ input[type="text"] { width: 100%; min-width: 0; }
   function show(nodes) {
     const parts = [];
     if (flash) parts.push(h('p', { class: 'flash' + (flash.bad ? ' bad' : ''), role: 'status' }, flash.text));
-    view.replaceChildren(...parts, ...nodes);
+    view.replaceChildren(...parts, ...nodes.flat(Infinity).filter((n) => n != null && n !== false));
   }
   const keepScroll = async (fn) => { const y = window.scrollY; await fn(); window.scrollTo(0, y); };
 
   function tabsBar() {
-    const list = [['card', '내 카드'], ['team', '팀원'], ['eval', '평가하기']];
-    if (me.isAdmin) list.push(['match', '매치업']);
+    const list = [['card', '내 카드'], ['team', '팀원'], ['eval', '평가하기'], ['match', '매치업']];
     const pending = rating && rating.matchup && rating.state === 'open' && rating.registered && !Object.keys(rating.mine).length;
     const bar = document.getElementById('tabs');
     bar.style.setProperty('--n', list.length);
@@ -422,7 +432,27 @@ input[type="text"] { width: 100%; min-width: 0; }
     return new Date(Date.UTC(kst.getUTCFullYear(), kst.getUTCMonth(), kst.getUTCDate() + add)).toISOString().slice(0, 10);
   }
 
+  async function playerMatchView() {
+    rating = await api('GET', '/api/rating');
+    tabsBar();
+    const r = rating;
+    const live = r.matchup && (r.state === 'before' || r.state === 'open');
+    if (!live) return [h('section', { class: 'box' }, h('h2', null, '오늘의 매치업'), h('p', { class: 'notice' }, r.matchup && r.state === 'cancelled' ? '이번 경기는 취소됐어요.' : '아직 이번 주 매치업이 없어요. 매니저가 팀을 정하면 여기에 보여요.'))];
+    const m = r.matchup;
+    const mine = m.teams.find((t) => t.players.some((p) => p.id === me.id));
+    const meP = mine && mine.players.find((p) => p.id === me.id);
+    return [
+      mine ? h('section', { class: 'myteam', style: `border-left-color:${TC[mine.color].line}` }, numBadge(mine.color, meP.number),
+        h('div', null, h('div', { class: 'sub' }, '나는'), h('b', { style: `color:${TC[mine.color].text}` }, `${TC[mine.color].name}팀 ${meP.number}번`))) : null,
+      m.joker && m.joker.id === me.id ? h('section', { class: 'myteam', style: 'border-left-color:var(--ink)' }, jokerBadge(), h('div', null, h('div', { class: 'sub' }, '나는'), h('b', null, '깍두기 (양팀을 번갈아 뛰어요)'))) : null,
+      h('section', { class: 'box' },
+        h('div', { class: 'row between' }, h('h2', null, `${fmtDate(m.date)} 매치업`), h('span', { class: 'sub' }, `${m.startTime} 시작`)),
+        teamsGrid(m.teams, true, m.joker)),
+    ];
+  }
+
   async function matchView() {
+    if (!me.isAdmin) return playerMatchView();
     rating = await api('GET', '/api/rating');
     tabsBar();
     const r = rating;
@@ -550,7 +580,9 @@ input[type="text"] { width: 100%; min-width: 0; }
   async function render() {
     const mine = ++seq;
     tabsBar();
-    document.getElementById('who').textContent = `${me.name}님`;
+    document.getElementById('who').replaceChildren(
+      h('span', null, `${me.name}님`), h('span', { class: 'pill' + (me.isAdmin ? ' reg' : '') }, me.isAdmin ? '매니저' : '플레이어'),
+      h('button', { class: 'small', onclick: logout, style: 'margin-left:6px' }, '나가기'));
     try {
       let nodes = [];
       if (tab === 'card') nodes = await cardView(me.id);
@@ -566,34 +598,52 @@ input[type="text"] { width: 100%; min-width: 0; }
 
   async function gate(text) {
     document.getElementById('tabs').replaceChildren();
-    document.getElementById('who').textContent = '';
-    let members = [];
-    try { members = (await api('GET', '/api/roster')).members; } catch (e) { text = e.error; }
-    let picked = null;
+    document.getElementById('who').replaceChildren();
+    let role = null;
     const msg = h('p', { class: 'sub', role: 'status' }, text || '');
-    const pin = h('input', { type: 'text', id: 'pin', inputmode: 'numeric', maxlength: '4', autocomplete: 'off', placeholder: '0000', 'aria-label': '전화번호 뒷자리 4자리', style: 'font-size:22px;letter-spacing:6px;text-align:center;max-width:160px' });
-    const go = h('button', { class: 'primary', disabled: true, onclick: async () => {
-      go.disabled = true;
+    const pin = h('input', { type: 'text', id: 'pin', inputmode: 'numeric', maxlength: '4', autocomplete: 'off', placeholder: '0000', 'aria-label': '전화번호 뒷자리 4자리', class: 'pin' });
+    const go = h('button', { class: 'primary', disabled: true, onclick: () => submit() }, '들어가기');
+    const names = h('div', { class: 'stack', style: 'display:flex;flex-direction:column;gap:8px' });
+    pin.addEventListener('input', () => { pin.value = pin.value.replace(/\D/g, '').slice(0, 4); go.disabled = !(role && pin.value.length === 4); names.replaceChildren(); });
+    pin.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !go.disabled) submit(); });
+    const enter = (r) => { me = r.me; if (r.firstTime) say(`${me.name}님, 환영해요. 다음부터는 번호 4자리만 넣으면 돼요.`); boot2(); };
+    async function submit() {
+      go.disabled = true; msg.textContent = '';
       try {
-        const r = await api('POST', '/api/pin-login', { id: picked.id, pin: pin.value.trim() });
-        me = r.me;
-        if (r.firstTime) say(`${me.name}님, 환영해요. 방금 넣은 번호가 다음부터 들어올 번호예요.`);
-        boot2();
+        const r = await api('POST', '/api/login4', { pin: pin.value, role });
+        if (!r.needName) return enter(r);
+        names.replaceChildren(
+          h('b', null, '처음이시네요. 내 이름을 골라 주세요'),
+          r.names.length
+            ? h('div', { class: 'chips' }, r.names.map((n) => h('button', { class: 'chip', onclick: async () => {
+              try { enter(await api('POST', '/api/register4', { pin: pin.value, role, id: n.id })); }
+              catch (e) { msg.textContent = e.error; }
+            } }, n.name)))
+            : h('p', { class: 'sub' }, role === 'manager' ? '등록할 수 있는 매니저 이름이 없어요. 번호를 다시 확인해 주세요.' : '등록할 수 있는 이름이 없어요. 번호를 다시 확인하거나 매니저에게 알려 주세요.'),
+          h('p', { class: 'sub' }, '내 이름이 없거나 번호를 잘못 넣었으면 매니저에게 알려 주세요.'));
+        go.disabled = false;
       } catch (e) { msg.textContent = e.error; go.disabled = false; }
-    } }, '들어가기');
-    const refresh = () => { go.disabled = !(picked && /^\d{4}$/.test(pin.value.trim())); };
-    pin.addEventListener('input', refresh);
-    pin.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !go.disabled) go.click(); });
-    const chips = h('div', { class: 'chips' }, members.map((m) => h('button', { class: 'chip', 'aria-pressed': 'false', onclick: (e) => {
-      picked = m;
-      for (const b of chips.children) b.setAttribute('aria-pressed', String(b === e.currentTarget));
-      pinBox.hidden = false; pin.focus(); refresh();
-    } }, m.name)));
-    const pinBox = h('div', { class: 'stack', hidden: true, style: 'display:flex;flex-direction:column;gap:8px' },
+    }
+    const roleBtn = (id, label, desc) => h('button', { class: 'rolebtn', 'aria-pressed': 'false', onclick: (e) => {
+      role = id;
+      for (const b of e.currentTarget.parentElement.children) b.setAttribute('aria-pressed', String(b === e.currentTarget));
+      pinBox.hidden = false; pin.focus(); go.disabled = pin.value.length !== 4; names.replaceChildren();
+    } }, h('b', null, label), h('span', null, desc));
+    const pinBox = h('div', { hidden: true, style: 'display:flex;flex-direction:column;gap:8px' },
       h('label', { class: 'grp', for: 'pin' }, '전화번호 뒷자리 4자리'),
-      h('div', { class: 'row' }, pin, go),
-      h('p', { class: 'sub' }, '처음 들어올 때 넣은 번호가 내 번호가 돼요. 번호를 잊었으면 관리자에게 초기화를 부탁해 주세요.'));
-    view.replaceChildren(h('section', { class: 'box' }, h('h2', null, '내 이름을 골라 주세요'), chips, pinBox, msg));
+      h('div', { class: 'row', style: 'flex-wrap:nowrap' }, pin, go),
+      names);
+    view.replaceChildren(
+      h('section', { class: 'hero' },
+        h('p', { class: 'hero-k' }, '수요일 밤 8시, 우리팀'),
+        h('h2', null, '어서 오세요!'),
+        h('p', null, '동료들이 골라 준 칭찬으로 나의 플레이 스타일을 확인하고, 이번 주 매치업을 볼 수 있어요.')),
+      h('section', { class: 'box' },
+        h('h2', null, '어떻게 들어오세요?'),
+        h('div', { class: 'roles' },
+          roleBtn('player', '플레이어', '내 카드 보기, 동료 평가, 오늘의 매치업 확인'),
+          roleBtn('manager', '매니저', '매치업 짜기, 팀원 관리 (지정된 분만)')),
+        pinBox, msg));
   }
 
   (async function boot() {
@@ -609,6 +659,11 @@ input[type="text"] { width: 100%; min-width: 0; }
     catch (e) { return e.status === 401 ? gate() : view.replaceChildren(h('p', { class: 'flash bad' }, e.error)); }
     boot2();
   })();
+  async function logout() {
+    try { await api('POST', '/api/logout', {}); } catch (e) { /* 이미 끊긴 경우 */ }
+    me = null; rating = null; tab = 'card'; draft = null; flash = null;
+    gate();
+  }
   async function boot2() {
     try { rating = await api('GET', '/api/rating'); } catch (e) { rating = null; }
     if (rating && rating.matchup && rating.state === 'open' && rating.registered && !Object.keys(rating.mine).length) tab = 'eval';

@@ -38,9 +38,10 @@ http.createServer(async (req, res) => {
     return;
   }
   if (url.pathname.startsWith('/api/')) {
-    const r = await handle({ query, method: req.method, path: url.pathname, body: await body(req), token: cookie(req.headers.cookie, 'fp'), now: devNow || new Date() });
+    const r = await handle({ query, method: req.method, path: url.pathname, body: await body(req), token: cookie(req.headers.cookie, 'fp'), now: devNow || new Date(), ip: req.socket.remoteAddress });
     const headers = { 'Content-Type': 'application/json; charset=utf-8' };
-    if (r.setToken) headers['Set-Cookie'] = `fp=${encodeURIComponent(r.setToken)}; Path=/; Max-Age=31536000; HttpOnly; SameSite=Lax`;
+    if (r.clearToken) headers['Set-Cookie'] = 'fp=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax';
+    else if (r.setToken) headers['Set-Cookie'] = `fp=${encodeURIComponent(r.setToken)}; Path=/; Max-Age=31536000; HttpOnly; SameSite=Lax`;
     res.writeHead(r.status, headers);
     res.end(JSON.stringify(r.body));
     return;

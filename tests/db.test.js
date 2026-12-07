@@ -3,11 +3,11 @@ import assert from 'node:assert/strict';
 import { migrate } from '../lib/db.js';
 import { testDb } from './helpers.js';
 
-test('migrate: 두 번 해도 괜찮고 테이블 6개', async () => {
+test('migrate: 두 번 해도 괜찮고 테이블 7개', async () => {
   const query = await testDb();
   await migrate(query);
   const rows = await query("select table_name from information_schema.tables where table_schema='public' order by table_name");
-  assert.deepEqual(rows.map((r) => r.table_name), ['app_meta', 'matchup_players', 'matchups', 'members', 'ratings', 'sessions']);
+  assert.deepEqual(rows.map((r) => r.table_name), ['app_meta', 'login_attempts', 'matchup_players', 'matchups', 'members', 'ratings', 'sessions']);
 });
 
 test('matchup_players: 팀원과 용병 중 하나만', async () => {
