@@ -224,6 +224,7 @@ input[type="text"] { width: 100%; min-width: 0; }
   let draft = null; // 매치업 짜기
   let shownLink = null; // { id, link }
   let confirmDelete = false;
+  let confirmClear = false; // 매치업 입력 초기화 확인 중
   let confirmCancel = false;
   let resetAsk = null; // 번호 초기화 확인 중인 팀원 id
   let rating = null; // GET /api/rating 결과
@@ -505,7 +506,14 @@ input[type="text"] { width: 100%; min-width: 0; }
     const out = [];
     if (r.matchup && r.state === 'closed') out.push(h('p', { class: 'sub' }, `지난 매치업(${fmtDate(r.matchup.date)}) 평가는 마감됐어요.`));
     out.push(h('section', { class: 'box' },
-      h('div', { class: 'row between' }, h('h2', null, '출석'), h('span', { class: 'sub' }, `${n}명`)),
+      h('div', { class: 'row between' }, h('h2', null, '출석'),
+        h('div', { class: 'row', style: 'flex-wrap:nowrap' }, h('span', { class: 'sub' }, `${n}명`),
+          h('button', { class: 'small', onclick: () => { confirmClear = !confirmClear; keepScroll(render); } }, '입력 초기화'))),
+      confirmClear ? h('div', { class: 'flash', style: 'display:flex;flex-direction:column;gap:8px' },
+        h('span', null, '출석 체크, 용병, 깍두기, 팀 추천을 모두 지우고 처음 상태(레귤러만 체크)로 돌릴까요?'),
+        h('div', { class: 'row' },
+          h('button', { class: 'small danger', onclick: () => { draft = null; confirmClear = false; say('입력을 초기화했어요.'); render(); window.scrollTo(0, 0); } }, '초기화'),
+          h('button', { class: 'small', onclick: () => { confirmClear = false; keepScroll(render); } }, '그만두기'))) : null,
       h('div', { class: 'row' },
         h('input', { type: 'date', id: 'match-date', value: d.date, 'aria-label': '경기 날짜', onchange: (e) => { d.date = e.target.value; } }),
         h('input', { type: 'time', id: 'match-time', value: d.time, 'aria-label': '시작 시각', onchange: (e) => { d.time = e.target.value; } })),
