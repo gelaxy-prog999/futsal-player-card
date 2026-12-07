@@ -59,6 +59,8 @@ input[type="text"] { width: 100%; min-width: 0; }
 .rolebtn b { font-size: 18px; }
 .rolebtn span { font-size: 13px; color: var(--muted); }
 .rolebtn[aria-pressed="true"] { border: 2px solid var(--accent); background: var(--chip); }
+.pinbox { display: flex; flex-direction: column; gap: 8px; }
+.pinbox[hidden] { display: none; }
 .pin { font-size: 24px; letter-spacing: 8px; text-align: center; max-width: 170px; }
 #who { display: flex; align-items: center; gap: 4px; }
 .badge { display: inline-grid; place-items: center; min-width: 20px; height: 20px; border-radius: 999px; background: var(--bad); color: #fff; font-size: 12px; font-weight: 700; margin-left: 4px; padding: 0 5px; }
@@ -629,7 +631,7 @@ input[type="text"] { width: 100%; min-width: 0; }
       for (const b of e.currentTarget.parentElement.children) b.setAttribute('aria-pressed', String(b === e.currentTarget));
       pinBox.hidden = false; pin.focus(); go.disabled = pin.value.length !== 4; names.replaceChildren();
     } }, h('b', null, label), h('span', null, desc));
-    const pinBox = h('div', { hidden: true, style: 'display:flex;flex-direction:column;gap:8px' },
+    const pinBox = h('div', { class: 'pinbox', hidden: true },
       h('label', { class: 'grp', for: 'pin' }, '전화번호 뒷자리 4자리'),
       h('div', { class: 'row', style: 'flex-wrap:nowrap' }, pin, go),
       names);
