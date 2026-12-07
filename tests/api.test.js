@@ -3,9 +3,9 @@ import assert from 'node:assert/strict';
 import { handle } from '../lib/api.js';
 import { testDb, ROSTER } from './helpers.js';
 
-const BEFORE = new Date('2026-12-09T12:59:59Z'); // 수 21:59 KST
+const BEFORE = new Date('2026-12-09T11:59:59Z'); // 수 20:59 KST
 const OPEN = new Date('2026-12-09T13:00:00Z'); // 수 22:00 KST
-const CLOSED = new Date('2026-12-11T15:00:00Z'); // 토 00:00 KST
+const CLOSED = new Date('2026-12-09T15:00:00Z'); // 목 00:00 KST
 const MON = new Date('2026-12-07T03:00:00Z');
 
 async function world() {

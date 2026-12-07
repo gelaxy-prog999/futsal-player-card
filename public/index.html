@@ -237,6 +237,16 @@ input[type="text"] { width: 100%; min-width: 0; }
     if (flash) parts.push(h('p', { class: 'flash' + (flash.bad ? ' bad' : ''), role: 'status' }, flash.text));
     view.replaceChildren(...parts, ...nodes.flat(Infinity).filter((n) => n != null && n !== false));
   }
+  // 서버가 준 시각(ISO)을 한국 시간 말로: "수요일 밤 9시", 자정은 "수요일 밤 12시"
+  function kstTime(iso) {
+    const DOW = ['일', '월', '화', '수', '목', '금', '토'];
+    const k = new Date(new Date(iso).getTime() + 9 * 3600 * 1000);
+    let hr = k.getUTCHours(); const mi = k.getUTCMinutes(); let day = k.getUTCDay();
+    if (hr === 0 && mi === 0) { hr = 24; day = (day + 6) % 7; }
+    const part = hr >= 18 ? '밤' : hr >= 12 ? '오후' : hr >= 6 ? '오전' : '새벽';
+    const h12 = hr > 12 ? hr - 12 : hr;
+    return `${DOW[day]}요일 ${part} ${h12}시${mi ? ` ${mi}분` : ''}`;
+  }
   const keepScroll = async (fn) => { const y = window.scrollY; await fn(); window.scrollTo(0, y); };
 
   function tabsBar() {
@@ -418,9 +428,9 @@ input[type="text"] { width: 100%; min-width: 0; }
     const note = (t) => [head, h('p', { class: 'notice' }, t)];
     if (r.state === 'cancelled') return note('취소된 경기예요. 이번 주는 평가가 없어요.');
     if (!r.registered) return note('이번 매치업에 등록되지 않아서 평가할 수 없어요.');
-    if (r.state === 'before') return note('경기가 끝나는 수요일 밤 10시에 평가가 열려요.');
-    if (r.state === 'closed') return note('평가가 마감됐어요. 금요일 밤 12시까지 받았어요.');
-    head.append(h('p', { class: 'sub' }, '함께 뛴 동료의 역할(1개)과 장점(2개까지)을 골라 주세요. 용병과 나 자신은 목록에 없어요. 누가 골랐는지는 아무에게도 보이지 않아요. 건너뛰어도 괜찮고, 금요일 밤 12시까지 고칠 수 있어요.'));
+    if (r.state === 'before') return note(`경기 시작 1시간 뒤인 ${kstTime(m.opensAt)}에 평가가 열려서 ${kstTime(m.closesAt)}까지 받아요.`);
+    if (r.state === 'closed') return note(`평가가 마감됐어요. ${kstTime(m.closesAt)}까지 받았어요.`);
+    head.append(h('p', { class: 'sub' }, `함께 뛴 동료의 역할(1개)과 장점(2개까지)을 골라 주세요. 용병과 나 자신은 목록에 없어요. 누가 골랐는지는 아무에게도 보이지 않아요. 건너뛰어도 괜찮고, ${kstTime(m.closesAt)}까지 고칠 수 있어요.`));
     const sent = Object.keys(r.mine).length;
     if (!evalDraft && sent) {
       return [head, h('p', { class: 'flash' }, `평가를 보냈어요. ${sent}명을 평가했어요.`),

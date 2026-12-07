@@ -124,7 +124,7 @@ with sync_playwright() as pw:
         pa.get_by_role("tab", name="팀원").click(); pa.get_by_role("button", name=re.compile("팀원 관리")).click(); pa.wait_for_selector("text=번호 등록됨")
         pa.get_by_role("button", name="번호 초기화").first.click(); pa.wait_for_selector("text=이번 주 평가도 지우기")
         shot(pa, "12-reset-ask")
-        pa.get_by_role("button", name="이번 주 평가도 지우기").click(); pa.wait_for_selector("text=번호를 지웠어요")
+        pa.get_by_role("button", name="이번 주 평가도 지우기").click(); pa.wait_for_selector("text=평가 0건을 지웠어요")
         notes.append("reset: " + pa.locator(".flash").first.inner_text())
     except Exception:
         notes.append("FAILED " + traceback.format_exc()[-1200:])
